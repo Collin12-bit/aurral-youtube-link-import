@@ -10,8 +10,8 @@ You need Aurral 3.2.0 or later. The Docker image includes yt-dlp and FFmpeg; oth
 
 1. In **Settings → Plugins**, install from `https://github.com/Collin12-bit/aurral-youtube-import`.
 2. Open **YouTube Link Import**, turn it on, and allow its **Download source** capability.
-3. Paste one or more links into **YouTube links**, separated by spaces, and save.
-4. Click **Test** to check that each link can be read.
+3. Optionally, paste links into **YouTube links**, separated by spaces, and save. Saved links are used by automatic searches and to fill whole albums. For a single track you can paste a link straight into Manual Search instead.
+4. Click **Test** to check yt-dlp, FFmpeg and each saved link.
 
 A link can be:
 
@@ -23,7 +23,14 @@ You can save up to 25 links. Mixes and live or upcoming streams aren't accepted.
 
 ## Fill a missing track
 
-In **Wanted → Missing**, open **Manual Search** on the track, choose **YouTube Link Import**, and pick a video. The list shows every saved video, plus any videos from your saved albums and playlists that could be the track, best match first. Aurral accepts your pick even if the title on YouTube differs from the track's.
+In **Wanted → Missing**, open **Manual Search** on the track, choose **YouTube Link Import**, paste a link into **YouTube link**, and search. Nothing needs saving first:
+
+- **A video** is listed whatever its title.
+- **An album or playlist** lists all its videos, the likeliest match first.
+
+Pick one and Aurral downloads it. It accepts your pick even if the title on YouTube differs from the track's. A pasted link isn't saved.
+
+With the field left empty, Manual Search lists your saved videos, plus any videos from your saved albums and playlists that could be the track, best match first. Pasting a link needs an Aurral version that includes [lklynet/aurral#2757](https://github.com/lklynet/aurral/pull/2757) (after 3.3.1). Older versions don't show the field; save the link instead.
 
 ## Fill a whole album
 

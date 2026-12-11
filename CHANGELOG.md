@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0
+
+Paste a link straight into Manual Search.
+
+- Manual Search shows a **YouTube link** field for YouTube Link Import. Paste a video and it's listed whatever its title. Paste an album or playlist and all its videos are listed, the likeliest match first. The link isn't saved.
+- **YouTube links** is now optional. Saved links still feed automatic searches and whole-album imports.
+- The field needs an Aurral version that includes lklynet/aurral#2757 (after 3.3.1). Older versions ignore it, and saved links work as before.
+
 ## 2.0.1
 
 Renamed to **YouTube Link Import** (`youtube-link-import`), so it's clear how it differs from Aurral's own YouTube source. Aurral treats the new name as a separate plugin: install YouTube Link Import, copy your links into it, and remove YouTube Import. Nothing else changed.

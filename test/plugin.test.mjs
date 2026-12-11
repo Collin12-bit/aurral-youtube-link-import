@@ -157,7 +157,7 @@ test("download saves the chosen video as M4A in Aurral's folder", async (t) => {
 test("Test reports setup, invalid links and unusable videos", async (t) => {
   const { dataFolder } = await fixture(t);
   assert.match((await plugin.test({ settings: {}, dataFolder })).message,
-    /^yt-dlp 2026\.11\.01 and ffmpeg version fixture\. Save a YouTube link/);
+    /^yt-dlp 2026\.11\.01 and ffmpeg version fixture\. Open Manual Search on a missing track/);
   await assert.rejects(plugin.test({ settings: { links: `${watch} typo` }, dataFolder }), /Not a YouTube video, album or playlist link: typo/);
   assert.equal((await plugin.test({ settings: { links: watch }, dataFolder })).message,
     "1 ready for Manual Search: Band – Other Song");
@@ -286,6 +286,31 @@ test("search offers a saved album's videos only for tracks they could be", async
   assert.equal(await callCount(), 1);
   assert.equal((await plugin.test({ settings, dataFolder })).message,
     "1 ready for Manual Search: Band – Record (3 of 4 videos)");
+});
+
+test("a link pasted into Manual Search is searched instead of the saved links", async (t) => {
+  const { dataFolder } = await fixture(t);
+  const settings = { links: `https://music.youtube.com/watch?v=${music}` };
+  const search = (input, track = { title: "Nothing like it", artist: "Band" }) =>
+    plugin.downloadSource.search({ settings, dataFolder, track, upgrade: null, input });
+
+  // A pasted video is offered whatever its title.
+  assert.deepEqual(await search(`  https://youtu.be/${id} `), [
+    { id, title: "Other Song", artist: "Band", album: null, durationMs: 240_400, format: "m4a",
+      bitrate: 128, data: { id, music: false } },
+  ]);
+  // A pasted album offers every available video, the likeliest first.
+  const ids = async (track) => (await search(albumLink, track)).map(({ id: result }) => result);
+  assert.deepEqual(await ids({ title: "Closing Theme", artist: "Band" }), ["musicTrack3", music, "musicTrack2"]);
+  assert.deepEqual(await ids({ title: "Unrelated", artist: "Band" }), [music, "musicTrack2", "musicTrack3"]);
+
+  await assert.rejects(search("https://example.com/video"), /Paste a link to a YouTube video/);
+  await assert.rejects(search(`https://youtu.be/${dead}`), /This video is unavailable/);
+  // Upgrades are never offered, even with a link.
+  assert.deepEqual(await plugin.downloadSource.search({ settings, dataFolder, track: { title: "Song" },
+    upgrade: { currentTier: null }, input: watch }), []);
+  // An empty field searches the saved links as before.
+  assert.deepEqual((await search("", { title: "Song", artist: "Band" })).map(({ id: result }) => result), [music]);
 });
 
 test("an album is offered only as the whole release and downloads just the kept tracks", async (t) => {

@@ -527,9 +527,53 @@ function positionMatch(album, track) {
     !conflictsWithOrder(entry, track) ? entry : null;
 }
 
-async function search({ settings, dataFolder, track, upgrade }) {
+const offer = ({ id, title, artist, album, durationMs, format, bitrate, music }) => ({
+  id, title, artist, album, durationMs, format, bitrate, data: { id, music },
+});
+
+const albumEntry = (album, entry) => ({
+  id: entry.id, title: entry.title, artist: entry.artist, album: album.title,
+  durationMs: entry.durationMs, format: "m4a", bitrate: null, music: entry.music,
+});
+
+// A link the person pasted into Manual Search. It isn't saved: a video is
+// offered whatever its title, and an album or playlist offers all its videos,
+// the likeliest first, because the person chose the link for this track.
+async function searchPasted(dataFolder, input, track) {
+  let link;
+  try {
+    link = parseVideo(input);
+  } catch {
+    try {
+      link = parseAlbumLink(input);
+    } catch {
+      throw new Error("Paste a link to a YouTube video, a YouTube Music album or a playlist.");
+    }
+  }
+  const [found] = await lookupLinks(dataFolder, [link]);
+  if (found.error) throw new Error(found.error);
+  if (found.video) {
+    console.info(`Manual Search for ${track?.artist ?? "?"} – ${track?.title ?? "?"}: offered the pasted video ` +
+      `${found.video.artist} – ${found.video.title} (${found.video.id}).`);
+    return [offer(found.video)];
+  }
+  const position = positionMatch(found.album, track);
+  const offered = found.album.tracks
+    .filter((entry) => entry.id)
+    .map((entry, index) => ({ entry, index, score: trackRelevance(entry, track) + (entry === position ? 6 : 0) }))
+    .sort((left, right) => right.score - left.score || left.index - right.index)
+    .slice(0, maxResults)
+    .map(({ entry }) => offer(albumEntry(found.album, entry)));
+  if (!offered.length) throw new Error("None of this playlist's videos can be downloaded.");
+  console.info(`Manual Search for ${track?.artist ?? "?"} – ${track?.title ?? "?"}: offered ${offered.length} videos ` +
+    `from the pasted ${found.album.artist} – ${found.album.title}.`);
+  return offered;
+}
+
+async function search({ settings, dataFolder, track, upgrade, input }) {
   // YouTube audio is lossy AAC, so it is never offered as a quality upgrade.
   if (upgrade) return [];
+  if (typeof input === "string" && input.trim()) return searchPasted(dataFolder, input, track);
   const { videos, albums } = savedLinks(settings.links);
   if (!videos.length && !albums.length) return [];
   const found = await lookupLinks(dataFolder, [...videos, ...albums], { saved: savedIds(settings) });
@@ -549,17 +593,14 @@ async function search({ settings, dataFolder, track, upgrade }) {
       if (!entry.id) continue;
       const score = trackRelevance(entry, track) + (entry === position ? 6 : 0);
       if (score > 0) {
-        add({ id: entry.id, title: entry.title, artist: entry.artist, album: album.title,
-          durationMs: entry.durationMs, format: "m4a", bitrate: null, music: entry.music }, score);
+        add(albumEntry(album, entry), score);
       }
     }
   }
   const offered = [...results.values()]
     .sort((left, right) => right.score - left.score)
     .slice(0, maxResults)
-    .map(({ result: { id, title, artist, album, durationMs, format, bitrate, music } }) => ({
-      id, title, artist, album, durationMs, format, bitrate, data: { id, music },
-    }));
+    .map(({ result }) => offer(result));
   // Only searches with a likely match are logged, so automatic searches for
   // every wanted track don't flood the log.
   const [best] = [...results.values()].sort((left, right) => right.score - left.score);
@@ -884,7 +925,7 @@ async function test({ settings, dataFolder }) {
   if (extra) throw new Error(`Save up to ${maxLinks} links at a time. Remove ${extra}.`);
   const tools = `yt-dlp ${version.stdout.trim()} and ${ffmpeg.stdout.split("\n")[0]}.`;
   if (!videos.length && !albums.length) {
-    return { message: `${tools} Save a YouTube link, then open Manual Search on a missing track and choose YouTube Link Import.` };
+    return { message: `${tools} Open Manual Search on a missing track, choose YouTube Link Import and paste a link, or save links here for automatic searches.` };
   }
   const found = await lookupLinks(dataFolder, [...videos, ...albums], { refresh: true, saved: savedIds(settings) });
   const failed = found.filter(({ error }) => error);
